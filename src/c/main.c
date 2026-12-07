@@ -188,7 +188,7 @@ static void prv_fill_scope(GContext *ctx, GPoint center, int outer_r,
   uint8_t stops[GRAD_STOPS];
   uint8_t overs[GRAD_STOPS];
   for (int i = 0; i < GRAD_STOPS; i++) {
-    GColor c = prv_shift(base, 2 - i);
+    GColor c = prv_shift(base, i - 2);
     GColor over = prv_shift(c, -1);
     if (gcolor_equal(over, bg)) {
       over = c;
