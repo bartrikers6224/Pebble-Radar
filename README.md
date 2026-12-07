@@ -1,6 +1,6 @@
 # Radar
 
-A watchface for Pebble Round 2. Digital time in the center, hour and second sectors on a radar scope.
+A watchface for Pebble Round 2. Hour and second sectors fill a radar disc, with digital time drawn on top.
 
 <img src="screenshots/screenshot_gabbro.png" width="260" alt="Radar on Pebble Round 2">
 

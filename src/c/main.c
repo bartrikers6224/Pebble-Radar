@@ -296,11 +296,11 @@ static void canvas_update_proc(Layer *layer, GContext *ctx) {
 
   const GPoint center = grect_center_point(&bounds);
   int outer_r = side / 2 - pad;
-  if (outer_r <= hub_r + 8) {
-    outer_r = hub_r + 8;
+  if (outer_r < 8) {
+    outer_r = 8;
   }
   const GRect scope = GRect(center.x - outer_r, center.y - outer_r, outer_r * 2, outer_r * 2);
-  const uint16_t thickness = (uint16_t)(outer_r - hub_r);
+  const uint16_t thickness = (uint16_t)outer_r;
   const GRect content = GRect(center.x - hub_r, center.y - hub_r, hub_r * 2, hub_r * 2);
 
   time_t now = time(NULL);
@@ -332,14 +332,11 @@ static void canvas_update_proc(Layer *layer, GContext *ctx) {
   }
   prv_fill_sector(ctx, scope, thickness, 0, overlap, overlap_color);
 
-  prv_draw_beam(ctx, center, hour_angle, hub_r, outer_r - 6, hours_color, 3);
-  prv_draw_beam(ctx, center, minute_angle, hub_r, outer_r - 2, minutes_color, 2);
+  prv_draw_beam(ctx, center, hour_angle, 0, outer_r - 6, hours_color, 3);
+  prv_draw_beam(ctx, center, minute_angle, 0, outer_r - 2, minutes_color, 2);
   if (second_angle > 0) {
-    prv_draw_beam(ctx, center, second_angle, hub_r, outer_r, seconds_color, 2);
+    prv_draw_beam(ctx, center, second_angle, 0, outer_r, seconds_color, 2);
   }
-
-  graphics_context_set_fill_color(ctx, bg);
-  graphics_fill_circle(ctx, center, hub_r - 1);
 
   static char time_buffer[8];
   static char date_buffer[16];
