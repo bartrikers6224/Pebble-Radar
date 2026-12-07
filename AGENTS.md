@@ -4,7 +4,7 @@ alwaysApply: true
 
 ## Project Overview
 
-Orbit is a Pebble Round 2 (gabbro) watchface: digital time in the center, three concentric progress rings for hours, minutes, and seconds. Seconds update on an AppTimer at 1s, 10s, 30s, or Balanced (1s while the backlight is on or for 10s after a flick, otherwise 10s). Optional idle sleep stops updates while charging or after ~5 minutes still.
+Radar is a Pebble Round 2 (gabbro) watchface: digital time in the center, with analog hour and second sectors filling a radar scope. Where the sectors overlap the fill is darker. MinutesColor draws the range rings and the minute hand. Seconds update on an AppTimer at 1s, 10s, 30s, or Balanced (1s while the backlight is on or for 10s after a flick, otherwise 10s). Optional idle sleep stops updates while charging or after ~5 minutes still.
 
 ## Supported Platforms
 
@@ -12,7 +12,7 @@ Orbit is a Pebble Round 2 (gabbro) watchface: digital time in the center, three 
 
 ## Commands
 
-```bash
+```
 pebble build
 pebble install --emulator gabbro
 pebble screenshot --scale 6 --no-open screenshot_gabbro.png
@@ -20,7 +20,7 @@ pebble screenshot --scale 6 --no-open screenshot_gabbro.png
 
 Headless environments need `--vnc` on every emulator command:
 
-```bash
+```
 pebble install --emulator gabbro --vnc
 pebble screenshot --vnc --emulator gabbro --scale 6 --no-open screenshot_gabbro.png
 ```

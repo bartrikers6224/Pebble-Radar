@@ -1,11 +1,11 @@
 module.exports = [
   {
     type: 'heading',
-    defaultValue: 'Orbit'
+    defaultValue: 'Radar'
   },
   {
     type: 'text',
-    defaultValue: 'Three rings around digital time. Hours on the outside, minutes in the middle, seconds inside.'
+    defaultValue: 'Digital time in the center, with hour and second sectors sweeping a radar scope. Minutes are the grid and the minute hand.'
   },
   {
     type: 'section',
@@ -32,21 +32,21 @@ module.exports = [
         type: 'color',
         messageKey: 'HoursColor',
         defaultValue: '0x55AAFF',
-        label: 'Hours ring',
+        label: 'Hours',
         sunlight: true
       },
       {
         type: 'color',
         messageKey: 'MinutesColor',
         defaultValue: '0x00AAFF',
-        label: 'Minutes ring',
+        label: 'Minutes',
         sunlight: true
       },
       {
         type: 'color',
         messageKey: 'SecondsColor',
         defaultValue: '0x0055FF',
-        label: 'Seconds ring',
+        label: 'Seconds',
         sunlight: true
       }
     ]
@@ -72,7 +72,7 @@ module.exports = [
       },
       {
         type: 'text',
-        defaultValue: 'Finer updates use more battery while the watch is awake. Balanced uses a 1-second ring while the backlight is on, and for ten seconds after a wrist flick, then drops to every ten seconds. Sleep when idle also helps if you want a 1-second ring while worn.'
+        defaultValue: 'Finer updates use more battery while the watch is awake. Balanced uses a 1-second sweep while the backlight is on, and for ten seconds after a wrist flick, then drops to every ten seconds. Sleep when idle also helps if you want a 1-second sweep while worn.'
       }
     ]
   },
@@ -91,7 +91,7 @@ module.exports = [
       },
       {
         type: 'text',
-        defaultValue: 'Stops all Orbit updates while charging, or after about five minutes with no motion. The screen goes black so a frozen time is not mistaken for the current time. Unplugging wakes the face. Shake or tap the watch to wake from idle sleep. Off-wrist is inferred from stillness, not a worn sensor.'
+        defaultValue: 'Stops all Radar updates while charging, or after about five minutes with no motion. The screen goes black so a frozen time is not mistaken for the current time. Unplugging wakes the face. Shake or tap the watch to wake from idle sleep. Off-wrist is inferred from stillness, not a worn sensor.'
       }
     ]
   },

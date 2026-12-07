@@ -1,7 +1,7 @@
 {
-  "name": "orbit",
+  "name": "radar",
   "author": "Bart at GigSettler",
-  "version": "1.8.3",
+  "version": "1.0.0",
   "keywords": [
     "pebble-app"
   ],
@@ -10,8 +10,8 @@
     "@rebble/clay": "^1.1.0"
   },
   "pebble": {
-    "displayName": "Orbit",
-    "uuid": "fbc35674-14a0-4480-bc09-a51bdb9b1822",
+    "displayName": "Radar",
+    "uuid": "0dce1d66-fc69-4c89-949b-9bc6380bf31a",
     "sdkVersion": "3",
     "enableMultiJS": true,
     "targetPlatforms": [

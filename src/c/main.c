@@ -6,13 +6,12 @@
 #define SECONDS_INTERVAL_BALANCED 0
 #define FLICK_LIVE_SECONDS 10
 #define FACE_REF_PX 260
-#define RING_PAD_PX 8
-#define RING_THICKNESS_PX 12
-#define RING_GAP_PX 7
-#define RING_PAD_MIN 6
-#define RING_THICKNESS_MIN 8
-#define RING_GAP_MIN 5
-#define CONTENT_INSET_EXTRA 4
+#define SCOPE_PAD_PX 6
+#define HUB_RADIUS_PX 68
+#define SCOPE_PAD_MIN 4
+#define HUB_RADIUS_MIN 52
+#define RANGE_RINGS 3
+#define SWEEP_SLICES 8
 #define TIME_DATE_GAP 2
 
 typedef struct ClaySettings {
@@ -97,6 +96,127 @@ static int32_t prv_progress_angle(int elapsed, int period) {
   return elapsed * TRIG_MAX_ANGLE / period;
 }
 
+static GColor prv_from_rgb2(int r, int g, int b) {
+  if (r < 0) {
+    r = 0;
+  } else if (r > 3) {
+    r = 3;
+  }
+  if (g < 0) {
+    g = 0;
+  } else if (g > 3) {
+    g = 3;
+  }
+  if (b < 0) {
+    b = 0;
+  } else if (b > 3) {
+    b = 3;
+  }
+  return GColorFromRGB(r * 85, g * 85, b * 85);
+}
+
+static GColor prv_mix_color(GColor a, GColor b) {
+  return prv_from_rgb2((a.r + b.r) / 2, (a.g + b.g) / 2, (a.b + b.b) / 2);
+}
+
+static GColor prv_darken_color(GColor c) {
+  return prv_from_rgb2(c.r > 0 ? c.r - 1 : 0,
+                       c.g > 0 ? c.g - 1 : 0,
+                       c.b > 0 ? c.b - 1 : 0);
+}
+
+static GColor prv_blend(GColor from, GColor to, int num, int den) {
+  if (den <= 0 || num >= den) {
+    return to;
+  }
+  if (num <= 0) {
+    return from;
+  }
+  return prv_from_rgb2((from.r * (den - num) + to.r * num) / den,
+                       (from.g * (den - num) + to.g * num) / den,
+                       (from.b * (den - num) + to.b * num) / den);
+}
+
+static int prv_luma2(GColor c) {
+  return (int)c.r + (int)c.g + (int)c.b;
+}
+
+static GColor prv_overlap_color(GColor hours, GColor seconds, GColor bg) {
+  GColor mixed = prv_mix_color(hours, seconds);
+  GColor dark = prv_darken_color(mixed);
+  if (gcolor_equal(dark, hours) || gcolor_equal(dark, seconds) || gcolor_equal(dark, mixed)) {
+    dark = prv_darken_color(dark);
+  }
+  if (gcolor_equal(dark, bg) || (prv_luma2(dark) == 0 && prv_luma2(bg) >= 4)) {
+    if (!gcolor_equal(mixed, bg) && prv_luma2(mixed) > 0) {
+      return mixed;
+    }
+    return prv_luma2(hours) <= prv_luma2(seconds) ? hours : seconds;
+  }
+  return dark;
+}
+
+static GPoint prv_polar(GPoint center, int32_t angle, int radius) {
+  return GPoint(center.x + (sin_lookup(angle) * radius / TRIG_MAX_RATIO),
+                center.y + (-cos_lookup(angle) * radius / TRIG_MAX_RATIO));
+}
+
+static void prv_fill_sector(GContext *ctx, GRect rect, uint16_t thickness,
+                            int32_t start, int32_t end, GColor color) {
+  if (end <= start) {
+    return;
+  }
+  graphics_context_set_fill_color(ctx, color);
+  graphics_fill_radial(ctx, rect, GOvalScaleModeFitCircle, thickness, start, end);
+}
+
+static void prv_fill_sweep(GContext *ctx, GRect rect, uint16_t thickness,
+                           int32_t start, int32_t end, int32_t sweep_end,
+                           GColor color, GColor dim) {
+  if (end <= start) {
+    return;
+  }
+  if (sweep_end <= 0) {
+    prv_fill_sector(ctx, rect, thickness, start, end, color);
+    return;
+  }
+
+  const int32_t span = end - start;
+  for (int i = 0; i < SWEEP_SLICES; i++) {
+    const int32_t a0 = start + span * i / SWEEP_SLICES;
+    const int32_t a1 = start + span * (i + 1) / SWEEP_SLICES;
+    const int mid = (int)((a0 + a1) / 2);
+    prv_fill_sector(ctx, rect, thickness, a0, a1, prv_blend(dim, color, mid, (int)sweep_end));
+  }
+}
+
+static void prv_draw_beam(GContext *ctx, GPoint center, int32_t angle,
+                          int inner_r, int outer_r, GColor color, uint8_t width) {
+  graphics_context_set_stroke_color(ctx, color);
+  graphics_context_set_stroke_width(ctx, width);
+  graphics_draw_line(ctx, prv_polar(center, angle, inner_r),
+                     prv_polar(center, angle, outer_r));
+}
+
+static void prv_draw_radar_grid(GContext *ctx, GPoint center, int hub_r, int outer_r,
+                                GColor ring_color) {
+  graphics_context_set_stroke_color(ctx, ring_color);
+  graphics_context_set_stroke_width(ctx, 1);
+
+  const int band = outer_r - hub_r;
+  for (int i = 1; i <= RANGE_RINGS; i++) {
+    graphics_draw_circle(ctx, center, hub_r + band * i / (RANGE_RINGS + 1));
+  }
+  graphics_draw_circle(ctx, center, outer_r);
+
+  const int32_t cardinal[4] = {0, TRIG_MAX_ANGLE / 4, TRIG_MAX_ANGLE / 2,
+                               3 * TRIG_MAX_ANGLE / 4};
+  for (int i = 0; i < 4; i++) {
+    graphics_draw_line(ctx, prv_polar(center, cardinal[i], hub_r),
+                       prv_polar(center, cardinal[i], outer_r));
+  }
+}
+
 static uint8_t prv_seconds_step(void) {
   if (prv_is_balanced()) {
     return prv_balanced_live() ? 1 : 10;
@@ -149,26 +269,6 @@ static int prv_tuple_int(const Tuple *tuple) {
   }
 }
 
-static GRect prv_square_inset(GRect bounds, int pad) {
-  const GPoint center = grect_center_point(&bounds);
-  int side = bounds.size.w < bounds.size.h ? bounds.size.w : bounds.size.h;
-  side -= pad * 2;
-  if (side < 8) {
-    side = 8;
-  }
-  return GRect(center.x - side / 2, center.y - side / 2, side, side);
-}
-
-static void prv_draw_ring(GContext *ctx, GRect rect, uint16_t thickness,
-                          int32_t angle_end, GColor accent) {
-  if (angle_end <= 0) {
-    return;
-  }
-
-  graphics_context_set_fill_color(ctx, accent);
-  graphics_fill_radial(ctx, rect, GOvalScaleModeFitCircle, thickness, 0, angle_end);
-}
-
 static void prv_format_time(struct tm *tick_time, char *buffer, size_t length) {
   if (clock_is_24h_style()) {
     strftime(buffer, length, "%H:%M", tick_time);
@@ -205,23 +305,23 @@ static void canvas_update_proc(Layer *layer, GContext *ctx) {
   graphics_context_set_antialiased(ctx, true);
 
   const int side = bounds.size.w < bounds.size.h ? bounds.size.w : bounds.size.h;
-  int pad = side * RING_PAD_PX / FACE_REF_PX;
-  int thickness = side * RING_THICKNESS_PX / FACE_REF_PX;
-  int gap = side * RING_GAP_PX / FACE_REF_PX;
-  if (pad < RING_PAD_MIN) {
-    pad = RING_PAD_MIN;
+  int pad = side * SCOPE_PAD_PX / FACE_REF_PX;
+  int hub_r = side * HUB_RADIUS_PX / FACE_REF_PX;
+  if (pad < SCOPE_PAD_MIN) {
+    pad = SCOPE_PAD_MIN;
   }
-  if (thickness < RING_THICKNESS_MIN) {
-    thickness = RING_THICKNESS_MIN;
-  }
-  if (gap < RING_GAP_MIN) {
-    gap = RING_GAP_MIN;
+  if (hub_r < HUB_RADIUS_MIN) {
+    hub_r = HUB_RADIUS_MIN;
   }
 
-  const GRect hours_rect = prv_square_inset(bounds, pad);
-  const GRect minutes_rect = grect_inset(hours_rect, GEdgeInsets(thickness + gap));
-  const GRect seconds_rect = grect_inset(minutes_rect, GEdgeInsets(thickness + gap));
-  const GRect content = grect_inset(seconds_rect, GEdgeInsets(thickness + CONTENT_INSET_EXTRA));
+  const GPoint center = grect_center_point(&bounds);
+  int outer_r = side / 2 - pad;
+  if (outer_r <= hub_r + 8) {
+    outer_r = hub_r + 8;
+  }
+  const GRect scope = GRect(center.x - outer_r, center.y - outer_r, outer_r * 2, outer_r * 2);
+  const uint16_t thickness = (uint16_t)(outer_r - hub_r);
+  const GRect content = GRect(center.x - hub_r, center.y - hub_r, hub_r * 2, hub_r * 2);
 
   time_t now = time(NULL);
   struct tm *tick_time = localtime(&now);
@@ -229,18 +329,42 @@ static void canvas_update_proc(Layer *layer, GContext *ctx) {
   const int minute = tick_time->tm_min;
   const int step = prv_seconds_step();
   const int second_q = (tick_time->tm_sec / step) * step;
-  const bool twenty_four = clock_is_24h_style();
-  const int hour_period = twenty_four ? 24 : 12;
-  const int hour_in_period = twenty_four ? tick_time->tm_hour : (tick_time->tm_hour % 12);
+  const int hour_in_12 = tick_time->tm_hour % 12;
 
-  const int32_t hour_angle = prv_progress_angle(hour_in_period * 60 + minute,
-                                                hour_period * 60);
-  const int32_t minute_angle = prv_progress_angle(minute, 60);
+  const int32_t hour_angle = prv_progress_angle(hour_in_12 * 60 + minute, 12 * 60);
+  const int32_t minute_angle = prv_progress_angle(minute * 60 + second_q, 60 * 60);
   const int32_t second_angle = prv_progress_angle(second_q, 60);
+  const int32_t overlap = hour_angle < second_angle ? hour_angle : second_angle;
 
-  prv_draw_ring(ctx, hours_rect, (uint16_t)thickness, hour_angle, s_settings.HoursColor);
-  prv_draw_ring(ctx, minutes_rect, (uint16_t)thickness, minute_angle, s_settings.MinutesColor);
-  prv_draw_ring(ctx, seconds_rect, (uint16_t)thickness, second_angle, s_settings.SecondsColor);
+  const GColor hours_color = s_settings.HoursColor;
+  const GColor seconds_color = s_settings.SecondsColor;
+  const GColor minutes_color = s_settings.MinutesColor;
+  const GColor bg = s_settings.BackgroundColor;
+  const GColor overlap_color = prv_overlap_color(hours_color, seconds_color, bg);
+  const GColor seconds_dim = prv_blend(bg, seconds_color, 1, 3);
+  const GColor grid_color = prv_mix_color(minutes_color, bg);
+
+  if (hour_angle > overlap) {
+    prv_fill_sector(ctx, scope, thickness, overlap, hour_angle, hours_color);
+  }
+  if (second_angle > overlap) {
+    prv_fill_sweep(ctx, scope, thickness, overlap, second_angle, second_angle,
+                   seconds_color, seconds_dim);
+  }
+  prv_fill_sector(ctx, scope, thickness, 0, overlap, overlap_color);
+
+  prv_draw_radar_grid(ctx, center, hub_r, outer_r, grid_color);
+  prv_draw_beam(ctx, center, hour_angle, hub_r, outer_r - 6, hours_color, 3);
+  prv_draw_beam(ctx, center, minute_angle, hub_r, outer_r - 2, minutes_color, 2);
+  if (second_angle > 0) {
+    prv_draw_beam(ctx, center, second_angle, hub_r, outer_r, seconds_color, 2);
+  }
+
+  graphics_context_set_fill_color(ctx, bg);
+  graphics_fill_circle(ctx, center, hub_r - 1);
+  graphics_context_set_stroke_color(ctx, grid_color);
+  graphics_context_set_stroke_width(ctx, 1);
+  graphics_draw_circle(ctx, center, hub_r);
 
   static char time_buffer[8];
   static char date_buffer[16];
