@@ -33,3 +33,13 @@ Then start Radar from **Apps → Watchfaces**.
 | Midnight | Dusk | Paper |
 | --- | --- | --- |
 | ![Midnight](screenshots/scheme_midnight.png) | ![Dusk](screenshots/scheme_dusk.png) | ![Paper](screenshots/scheme_paper.png) |
+
+## Times
+
+| 12:00 | 12:15 | 3:00 | 6:15 |
+| --- | --- | --- | --- |
+| ![12:00](screenshots/time_12-00.png) | ![12:15](screenshots/time_12-15.png) | ![3:00](screenshots/time_3-00-15.png) | ![6:15](screenshots/time_6-00-15.png) |
+
+| 6:45 | 4:30 | 9:00 | 11:45 |
+| --- | --- | --- | --- |
+| ![6:45](screenshots/time_6-00-45.png) | ![4:30](screenshots/time_4-30.png) | ![9:00](screenshots/time_9-00.png) | ![11:45](screenshots/time_11-45.png) |

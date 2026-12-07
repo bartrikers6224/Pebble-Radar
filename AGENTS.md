@@ -34,4 +34,5 @@ src/c/main.c          Watchface drawing, AppTimer seconds, idle sleep, Clay pers
 src/pkjs/index.js     Clay bootstrap
 src/pkjs/config.js    Color pickers, seconds interval (including Balanced), sleep-when-idle toggle
 screenshots/gabbro_*.png  260x260 appstore shots: Midnight, Dusk, Paper
+screenshots/time_*.png    Scale-6 shots at different times of day
 ```
