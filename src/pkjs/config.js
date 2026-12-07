@@ -5,7 +5,7 @@ module.exports = [
   },
   {
     type: 'text',
-    defaultValue: 'Hour and second sectors fill the disc, with digital time on top. Minutes are the minute hand.'
+    defaultValue: 'Hour and second sectors fill the disc in one color, lighter at the center and darker where they overlap. Digital time sits on top. Minutes and seconds still color their hands.'
   },
   {
     type: 'section',

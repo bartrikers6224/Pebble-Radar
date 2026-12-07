@@ -10,7 +10,7 @@
 #define HUB_RADIUS_PX 68
 #define SCOPE_PAD_MIN 4
 #define HUB_RADIUS_MIN 52
-#define SWEEP_SLICES 8
+#define RADIAL_STEPS 16
 #define TIME_DATE_GAP 2
 
 typedef struct ClaySettings {
@@ -114,45 +114,27 @@ static GColor prv_from_rgb2(int r, int g, int b) {
   return GColorFromRGB(r * 85, g * 85, b * 85);
 }
 
-static GColor prv_mix_color(GColor a, GColor b) {
-  return prv_from_rgb2((a.r + b.r) / 2, (a.g + b.g) / 2, (a.b + b.b) / 2);
-}
-
 static GColor prv_darken_color(GColor c) {
   return prv_from_rgb2(c.r > 0 ? c.r - 1 : 0,
                        c.g > 0 ? c.g - 1 : 0,
                        c.b > 0 ? c.b - 1 : 0);
 }
 
-static GColor prv_blend(GColor from, GColor to, int num, int den) {
+static GColor prv_lighten_color(GColor c) {
+  return prv_from_rgb2(c.r + 1, c.g + 1, c.b + 1);
+}
+
+static GColor prv_lerp8(GColor from, GColor to, int num, int den) {
   if (den <= 0 || num >= den) {
     return to;
   }
   if (num <= 0) {
     return from;
   }
-  return prv_from_rgb2((from.r * (den - num) + to.r * num) / den,
-                       (from.g * (den - num) + to.g * num) / den,
-                       (from.b * (den - num) + to.b * num) / den);
-}
-
-static int prv_luma2(GColor c) {
-  return (int)c.r + (int)c.g + (int)c.b;
-}
-
-static GColor prv_overlap_color(GColor hours, GColor seconds, GColor bg) {
-  GColor mixed = prv_mix_color(hours, seconds);
-  GColor dark = prv_darken_color(mixed);
-  if (gcolor_equal(dark, hours) || gcolor_equal(dark, seconds) || gcolor_equal(dark, mixed)) {
-    dark = prv_darken_color(dark);
-  }
-  if (gcolor_equal(dark, bg) || (prv_luma2(dark) == 0 && prv_luma2(bg) >= 4)) {
-    if (!gcolor_equal(mixed, bg) && prv_luma2(mixed) > 0) {
-      return mixed;
-    }
-    return prv_luma2(hours) <= prv_luma2(seconds) ? hours : seconds;
-  }
-  return dark;
+  const int r = (from.r * 85 * (den - num) + to.r * 85 * num) / den;
+  const int g = (from.g * 85 * (den - num) + to.g * 85 * num) / den;
+  const int b = (from.b * 85 * (den - num) + to.b * 85 * num) / den;
+  return GColorFromRGB(r, g, b);
 }
 
 static GPoint prv_polar(GPoint center, int32_t angle, int radius) {
@@ -169,23 +151,38 @@ static void prv_fill_sector(GContext *ctx, GRect rect, uint16_t thickness,
   graphics_fill_radial(ctx, rect, GOvalScaleModeFitCircle, thickness, start, end);
 }
 
-static void prv_fill_sweep(GContext *ctx, GRect rect, uint16_t thickness,
-                           int32_t start, int32_t end, int32_t sweep_end,
-                           GColor color, GColor dim) {
-  if (end <= start) {
-    return;
-  }
-  if (sweep_end <= 0) {
-    prv_fill_sector(ctx, rect, thickness, start, end, color);
+static void prv_fill_scope(GContext *ctx, GPoint center, int outer_r,
+                           int32_t overlap, int32_t covered,
+                           GColor inner, GColor outer, GColor bg) {
+  if (covered <= 0 || outer_r <= 0) {
     return;
   }
 
-  const int32_t span = end - start;
-  for (int i = 0; i < SWEEP_SLICES; i++) {
-    const int32_t a0 = start + span * i / SWEEP_SLICES;
-    const int32_t a1 = start + span * (i + 1) / SWEEP_SLICES;
-    const int mid = (int)((a0 + a1) / 2);
-    prv_fill_sector(ctx, rect, thickness, a0, a1, prv_blend(dim, color, mid, (int)sweep_end));
+  for (int i = 0; i < RADIAL_STEPS; i++) {
+    const int r_inner = outer_r * i / RADIAL_STEPS;
+    const int r_outer = outer_r * (i + 1) / RADIAL_STEPS;
+    if (r_outer <= r_inner) {
+      continue;
+    }
+    uint16_t thickness = (uint16_t)(r_outer - r_inner);
+    if (i + 1 < RADIAL_STEPS) {
+      thickness = (uint16_t)(thickness + 1);
+      if (thickness > r_outer) {
+        thickness = (uint16_t)r_outer;
+      }
+    }
+    const GRect rect = GRect(center.x - r_outer, center.y - r_outer, r_outer * 2, r_outer * 2);
+    const GColor c = prv_lerp8(inner, outer, i, RADIAL_STEPS - 1);
+    if (covered > overlap) {
+      prv_fill_sector(ctx, rect, thickness, overlap, covered, c);
+    }
+    if (overlap > 0) {
+      GColor over = prv_darken_color(c);
+      if (gcolor_equal(over, bg)) {
+        over = c;
+      }
+      prv_fill_sector(ctx, rect, thickness, 0, overlap, over);
+    }
   }
 }
 
@@ -299,8 +296,6 @@ static void canvas_update_proc(Layer *layer, GContext *ctx) {
   if (outer_r < 8) {
     outer_r = 8;
   }
-  const GRect scope = GRect(center.x - outer_r, center.y - outer_r, outer_r * 2, outer_r * 2);
-  const uint16_t thickness = (uint16_t)outer_r;
   const GRect content = GRect(center.x - hub_r, center.y - hub_r, hub_r * 2, hub_r * 2);
 
   time_t now = time(NULL);
@@ -316,26 +311,17 @@ static void canvas_update_proc(Layer *layer, GContext *ctx) {
   const int32_t second_angle = prv_progress_angle(second_q, 60);
   const int32_t overlap = hour_angle < second_angle ? hour_angle : second_angle;
 
-  const GColor hours_color = s_settings.HoursColor;
-  const GColor seconds_color = s_settings.SecondsColor;
-  const GColor minutes_color = s_settings.MinutesColor;
-  const GColor bg = s_settings.BackgroundColor;
-  const GColor overlap_color = prv_overlap_color(hours_color, seconds_color, bg);
-  const GColor seconds_dim = prv_blend(bg, seconds_color, 1, 3);
+  const GColor base = s_settings.HoursColor;
+  const int32_t covered = hour_angle > second_angle ? hour_angle : second_angle;
 
-  if (hour_angle > overlap) {
-    prv_fill_sector(ctx, scope, thickness, overlap, hour_angle, hours_color);
-  }
-  if (second_angle > overlap) {
-    prv_fill_sweep(ctx, scope, thickness, overlap, second_angle, second_angle,
-                   seconds_color, seconds_dim);
-  }
-  prv_fill_sector(ctx, scope, thickness, 0, overlap, overlap_color);
+  prv_fill_scope(ctx, center, outer_r, overlap, covered,
+                 prv_lighten_color(base), prv_darken_color(base),
+                 s_settings.BackgroundColor);
 
-  prv_draw_beam(ctx, center, hour_angle, 0, outer_r - 6, hours_color, 3);
-  prv_draw_beam(ctx, center, minute_angle, 0, outer_r - 2, minutes_color, 2);
+  prv_draw_beam(ctx, center, hour_angle, 0, outer_r - 6, base, 3);
+  prv_draw_beam(ctx, center, minute_angle, 0, outer_r - 2, s_settings.MinutesColor, 2);
   if (second_angle > 0) {
-    prv_draw_beam(ctx, center, second_angle, 0, outer_r, seconds_color, 2);
+    prv_draw_beam(ctx, center, second_angle, 0, outer_r, s_settings.SecondsColor, 2);
   }
 
   static char time_buffer[8];

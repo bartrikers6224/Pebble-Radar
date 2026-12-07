@@ -4,7 +4,7 @@ alwaysApply: true
 
 ## Project Overview
 
-Radar is a Pebble Round 2 (gabbro) watchface: analog hour and second sectors fill the disc through the center, with digital time drawn on top. Where the sectors overlap the fill is darker. MinutesColor draws the minute hand. Seconds update on an AppTimer at 1s, 10s, 30s, or Balanced (1s while the backlight is on or for 10s after a flick, otherwise 10s). Optional idle sleep stops updates while charging or after ~5 minutes still.
+Radar is a Pebble Round 2 (gabbro) watchface: analog hour and second sectors fill the disc through the center, with digital time drawn on top. All fills use HoursColor, with a radial gradient from a lighter center to the rim, and a darker shade where the sectors overlap. MinutesColor and SecondsColor still tint the minute and second hands. Seconds update on an AppTimer at 1s, 10s, 30s, or Balanced (1s while the backlight is on or for 10s after a flick, otherwise 10s). Optional idle sleep stops updates while charging or after ~5 minutes still.
 
 ## Supported Platforms
 
