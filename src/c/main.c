@@ -10,8 +10,19 @@
 #define HUB_RADIUS_PX 68
 #define SCOPE_PAD_MIN 4
 #define HUB_RADIUS_MIN 52
-#define RADIAL_STEPS 16
 #define TIME_DATE_GAP 2
+#define GRAD_STOPS 5
+
+static const uint8_t s_bayer8[8][8] = {
+  { 0, 32,  8, 40,  2, 34, 10, 42},
+  {48, 16, 56, 24, 50, 18, 58, 26},
+  {12, 44,  4, 36, 14, 46,  6, 38},
+  {60, 28, 52, 20, 62, 30, 54, 22},
+  { 3, 35, 11, 43,  1, 33,  9, 41},
+  {51, 19, 59, 27, 49, 17, 57, 25},
+  {15, 47,  7, 39, 13, 45,  5, 37},
+  {63, 31, 55, 23, 61, 29, 53, 21}
+};
 
 typedef struct ClaySettings {
   GColor BackgroundColor;
@@ -114,27 +125,32 @@ static GColor prv_from_rgb2(int r, int g, int b) {
   return GColorFromRGB(r * 85, g * 85, b * 85);
 }
 
-static GColor prv_darken_color(GColor c) {
-  return prv_from_rgb2(c.r > 0 ? c.r - 1 : 0,
-                       c.g > 0 ? c.g - 1 : 0,
-                       c.b > 0 ? c.b - 1 : 0);
+static GColor prv_shift(GColor c, int delta) {
+  return prv_from_rgb2((int)c.r + delta, (int)c.g + delta, (int)c.b + delta);
 }
 
-static GColor prv_lighten_color(GColor c) {
-  return prv_from_rgb2(c.r + 1, c.g + 1, c.b + 1);
+static int prv_isqrt(int n) {
+  if (n <= 0) {
+    return 0;
+  }
+  int x = n;
+  int y = (x + 1) / 2;
+  while (y < x) {
+    x = y;
+    y = (x + n / x) / 2;
+  }
+  return x;
 }
 
-static GColor prv_lerp8(GColor from, GColor to, int num, int den) {
-  if (den <= 0 || num >= den) {
-    return to;
+static int32_t prv_clock_angle(int dx, int dy) {
+  int32_t ang = atan2_lookup((int16_t)dy, (int16_t)dx) + TRIG_MAX_ANGLE / 4;
+  if (ang >= TRIG_MAX_ANGLE) {
+    ang -= TRIG_MAX_ANGLE;
   }
-  if (num <= 0) {
-    return from;
+  if (ang < 0) {
+    ang += TRIG_MAX_ANGLE;
   }
-  const int r = (from.r * 85 * (den - num) + to.r * 85 * num) / den;
-  const int g = (from.g * 85 * (den - num) + to.g * 85 * num) / den;
-  const int b = (from.b * 85 * (den - num) + to.b * 85 * num) / den;
-  return GColorFromRGB(r, g, b);
+  return ang;
 }
 
 static GPoint prv_polar(GPoint center, int32_t angle, int radius) {
@@ -142,48 +158,99 @@ static GPoint prv_polar(GPoint center, int32_t angle, int radius) {
                 center.y + (-cos_lookup(angle) * radius / TRIG_MAX_RATIO));
 }
 
-static void prv_fill_sector(GContext *ctx, GRect rect, uint16_t thickness,
-                            int32_t start, int32_t end, GColor color) {
-  if (end <= start) {
-    return;
+static void prv_fill_scope_fallback(GContext *ctx, GPoint center, int outer_r,
+                                    int32_t overlap, int32_t covered, GColor base) {
+  const GRect rect = GRect(center.x - outer_r, center.y - outer_r, outer_r * 2, outer_r * 2);
+  graphics_context_set_fill_color(ctx, base);
+  if (covered > overlap) {
+    graphics_fill_radial(ctx, rect, GOvalScaleModeFitCircle, (uint16_t)outer_r, overlap, covered);
   }
-  graphics_context_set_fill_color(ctx, color);
-  graphics_fill_radial(ctx, rect, GOvalScaleModeFitCircle, thickness, start, end);
+  if (overlap > 0) {
+    graphics_context_set_fill_color(ctx, GColorFromRGB(base.r * 56, base.g * 56, base.b * 56));
+    graphics_fill_radial(ctx, rect, GOvalScaleModeFitCircle, (uint16_t)outer_r, 0, overlap);
+  }
 }
 
 static void prv_fill_scope(GContext *ctx, GPoint center, int outer_r,
-                           int32_t overlap, int32_t covered,
-                           GColor inner, GColor outer, GColor bg) {
+                           int32_t overlap, int32_t covered, GColor base) {
   if (covered <= 0 || outer_r <= 0) {
     return;
   }
 
-  for (int i = 0; i < RADIAL_STEPS; i++) {
-    const int r_inner = outer_r * i / RADIAL_STEPS;
-    const int r_outer = outer_r * (i + 1) / RADIAL_STEPS;
-    if (r_outer <= r_inner) {
-      continue;
+  GBitmap *fb = graphics_capture_frame_buffer(ctx);
+  if (!fb) {
+    prv_fill_scope_fallback(ctx, center, outer_r, overlap, covered, base);
+    return;
+  }
+
+  const int outer2 = outer_r * outer_r;
+  const GColor bg = s_settings.BackgroundColor;
+  uint8_t stops[GRAD_STOPS];
+  uint8_t overs[GRAD_STOPS];
+  for (int i = 0; i < GRAD_STOPS; i++) {
+    GColor c = prv_shift(base, 2 - i);
+    GColor over = prv_shift(c, -1);
+    if (gcolor_equal(over, bg)) {
+      over = c;
     }
-    uint16_t thickness = (uint16_t)(r_outer - r_inner);
-    if (i + 1 < RADIAL_STEPS) {
-      thickness = (uint16_t)(thickness + 1);
-      if (thickness > r_outer) {
-        thickness = (uint16_t)r_outer;
+    stops[i] = c.argb;
+    overs[i] = over.argb;
+  }
+  const GRect fb_bounds = gbitmap_get_bounds(fb);
+  const int y_min = fb_bounds.origin.y;
+  const int y_max = fb_bounds.origin.y + fb_bounds.size.h - 1;
+  int y0 = center.y - outer_r;
+  int y1 = center.y + outer_r;
+  if (y0 < y_min) {
+    y0 = y_min;
+  }
+  if (y1 > y_max) {
+    y1 = y_max;
+  }
+
+  for (int y = y0; y <= y1; y++) {
+    const GBitmapDataRowInfo row = gbitmap_get_data_row_info(fb, (uint16_t)y);
+    const int dy = y - center.y;
+    const int dy2 = dy * dy;
+    int x0 = row.min_x;
+    int x1 = row.max_x;
+    const int cx0 = center.x - outer_r;
+    const int cx1 = center.x + outer_r;
+    if (x0 < cx0) {
+      x0 = cx0;
+    }
+    if (x1 > cx1) {
+      x1 = cx1;
+    }
+    for (int x = x0; x <= x1; x++) {
+      const int dx = x - center.x;
+      const int dist2 = dx * dx + dy2;
+      if (dist2 > outer2) {
+        continue;
       }
-    }
-    const GRect rect = GRect(center.x - r_outer, center.y - r_outer, r_outer * 2, r_outer * 2);
-    const GColor c = prv_lerp8(inner, outer, i, RADIAL_STEPS - 1);
-    if (covered > overlap) {
-      prv_fill_sector(ctx, rect, thickness, overlap, covered, c);
-    }
-    if (overlap > 0) {
-      GColor over = prv_darken_color(c);
-      if (gcolor_equal(over, bg)) {
-        over = c;
+      const bool near_hub = dist2 <= 4;
+      bool in_overlap = overlap > 0;
+      if (!near_hub) {
+        const int32_t ang = prv_clock_angle(dx, dy);
+        if (ang >= covered) {
+          continue;
+        }
+        in_overlap = ang < overlap;
       }
-      prv_fill_sector(ctx, rect, thickness, 0, overlap, over);
+      const int dist = prv_isqrt(dist2);
+      const int scaled = dist * (GRAD_STOPS - 1);
+      int idx = scaled / outer_r;
+      const int frac = (scaled % outer_r) * 64 / outer_r;
+      if (idx >= GRAD_STOPS - 1) {
+        idx = GRAD_STOPS - 1;
+      } else if (frac > s_bayer8[y & 7][x & 7]) {
+        idx++;
+      }
+      row.data[x] = in_overlap ? overs[idx] : stops[idx];
     }
   }
+
+  graphics_release_frame_buffer(ctx, fb);
 }
 
 static void prv_draw_beam(GContext *ctx, GPoint center, int32_t angle,
@@ -314,9 +381,7 @@ static void canvas_update_proc(Layer *layer, GContext *ctx) {
   const GColor base = s_settings.HoursColor;
   const int32_t covered = hour_angle > second_angle ? hour_angle : second_angle;
 
-  prv_fill_scope(ctx, center, outer_r, overlap, covered,
-                 prv_lighten_color(base), prv_darken_color(base),
-                 s_settings.BackgroundColor);
+  prv_fill_scope(ctx, center, outer_r, overlap, covered, base);
 
   prv_draw_beam(ctx, center, hour_angle, 0, outer_r - 6, base, 3);
   prv_draw_beam(ctx, center, minute_angle, 0, outer_r - 2, s_settings.MinutesColor, 2);
