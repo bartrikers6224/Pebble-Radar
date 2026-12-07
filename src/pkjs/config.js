@@ -5,7 +5,7 @@ module.exports = [
   },
   {
     type: 'text',
-    defaultValue: 'Hour and second sectors fill the disc in one color, darker at the center and lighter toward the rim. Overlap is a darker mix. Digital time sits on top. Minutes and seconds still color their hands.'
+    defaultValue: 'Hour, minute, and second sectors fill the disc in one color, darker at the center and lighter toward the rim. Where two or three sweeps overlap, the fill is darker. Digital time sits on top. Hands keep their own colors.'
   },
   {
     type: 'section',

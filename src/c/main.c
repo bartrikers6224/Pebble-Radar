@@ -158,43 +158,91 @@ static GPoint prv_polar(GPoint center, int32_t angle, int radius) {
                 center.y + (-cos_lookup(angle) * radius / TRIG_MAX_RATIO));
 }
 
-static void prv_fill_scope_fallback(GContext *ctx, GPoint center, int outer_r,
-                                    int32_t overlap, int32_t covered, GColor base) {
-  const GRect rect = GRect(center.x - outer_r, center.y - outer_r, outer_r * 2, outer_r * 2);
-  graphics_context_set_fill_color(ctx, base);
-  if (covered > overlap) {
-    graphics_fill_radial(ctx, rect, GOvalScaleModeFitCircle, (uint16_t)outer_r, overlap, covered);
+static int32_t prv_max3(int32_t a, int32_t b, int32_t c) {
+  int32_t m = a;
+  if (b > m) {
+    m = b;
   }
-  if (overlap > 0) {
-    graphics_context_set_fill_color(ctx, GColorFromRGB(base.r * 56, base.g * 56, base.b * 56));
-    graphics_fill_radial(ctx, rect, GOvalScaleModeFitCircle, (uint16_t)outer_r, 0, overlap);
+  if (c > m) {
+    m = c;
+  }
+  return m;
+}
+
+static void prv_sort3(int32_t *a, int32_t *b, int32_t *c) {
+  if (*a > *b) {
+    const int32_t t = *a;
+    *a = *b;
+    *b = t;
+  }
+  if (*b > *c) {
+    const int32_t t = *b;
+    *b = *c;
+    *c = t;
+  }
+  if (*a > *b) {
+    const int32_t t = *a;
+    *a = *b;
+    *b = t;
+  }
+}
+
+static void prv_fill_scope_fallback(GContext *ctx, GPoint center, int outer_r,
+                                    int32_t hour_a, int32_t minute_a, int32_t second_a,
+                                    GColor base) {
+  int32_t ang[3];
+  int n = 0;
+  if (hour_a > 0) {
+    ang[n++] = hour_a;
+  }
+  if (minute_a > 0) {
+    ang[n++] = minute_a;
+  }
+  if (second_a > 0) {
+    ang[n++] = second_a;
+  }
+  if (n == 0) {
+    return;
+  }
+  if (n == 3) {
+    prv_sort3(&ang[0], &ang[1], &ang[2]);
+  } else if (n == 2 && ang[0] > ang[1]) {
+    const int32_t t = ang[0];
+    ang[0] = ang[1];
+    ang[1] = t;
+  }
+
+  const GRect rect = GRect(center.x - outer_r, center.y - outer_r, outer_r * 2, outer_r * 2);
+  for (int k = n - 1; k >= 0; k--) {
+    const int32_t start = (k == 0) ? 0 : ang[k - 1];
+    const int32_t end = ang[k];
+    if (end <= start) {
+      continue;
+    }
+    graphics_context_set_fill_color(ctx, prv_shift(base, 1 - (n - k)));
+    graphics_fill_radial(ctx, rect, GOvalScaleModeFitCircle, (uint16_t)outer_r, start, end);
   }
 }
 
 static void prv_fill_scope(GContext *ctx, GPoint center, int outer_r,
-                           int32_t overlap, int32_t covered, GColor base) {
+                           int32_t hour_a, int32_t minute_a, int32_t second_a, GColor base) {
+  const int32_t covered = prv_max3(hour_a, minute_a, second_a);
   if (covered <= 0 || outer_r <= 0) {
     return;
   }
 
   GBitmap *fb = graphics_capture_frame_buffer(ctx);
   if (!fb) {
-    prv_fill_scope_fallback(ctx, center, outer_r, overlap, covered, base);
+    prv_fill_scope_fallback(ctx, center, outer_r, hour_a, minute_a, second_a, base);
     return;
   }
 
   const int outer2 = outer_r * outer_r;
-  const GColor bg = s_settings.BackgroundColor;
-  uint8_t stops[GRAD_STOPS];
-  uint8_t overs[GRAD_STOPS];
+  uint8_t shades[GRAD_STOPS][3];
   for (int i = 0; i < GRAD_STOPS; i++) {
-    GColor c = prv_shift(base, i - 2);
-    GColor over = prv_shift(c, -1);
-    if (gcolor_equal(over, bg)) {
-      over = c;
+    for (int n = 0; n < 3; n++) {
+      shades[i][n] = prv_shift(base, (i - 2) - n).argb;
     }
-    stops[i] = c.argb;
-    overs[i] = over.argb;
   }
   const GRect fb_bounds = gbitmap_get_bounds(fb);
   const int y_min = fb_bounds.origin.y;
@@ -228,14 +276,31 @@ static void prv_fill_scope(GContext *ctx, GPoint center, int outer_r,
       if (dist2 > outer2) {
         continue;
       }
-      const bool near_hub = dist2 <= 4;
-      bool in_overlap = overlap > 0;
-      if (!near_hub) {
-        const int32_t ang = prv_clock_angle(dx, dy);
-        if (ang >= covered) {
-          continue;
+      int cover = 0;
+      if (dist2 <= 4) {
+        if (hour_a > 0) {
+          cover++;
         }
-        in_overlap = ang < overlap;
+        if (minute_a > 0) {
+          cover++;
+        }
+        if (second_a > 0) {
+          cover++;
+        }
+      } else {
+        const int32_t ang = prv_clock_angle(dx, dy);
+        if (ang < hour_a) {
+          cover++;
+        }
+        if (ang < minute_a) {
+          cover++;
+        }
+        if (ang < second_a) {
+          cover++;
+        }
+      }
+      if (cover <= 0) {
+        continue;
       }
       const int dist = prv_isqrt(dist2);
       const int scaled = dist * (GRAD_STOPS - 1);
@@ -246,7 +311,7 @@ static void prv_fill_scope(GContext *ctx, GPoint center, int outer_r,
       } else if (frac > s_bayer8[y & 7][x & 7]) {
         idx++;
       }
-      row.data[x] = in_overlap ? overs[idx] : stops[idx];
+      row.data[x] = shades[idx][cover - 1];
     }
   }
 
@@ -376,12 +441,9 @@ static void canvas_update_proc(Layer *layer, GContext *ctx) {
   const int32_t hour_angle = prv_progress_angle(hour_in_12 * 60 + minute, 12 * 60);
   const int32_t minute_angle = prv_progress_angle(minute * 60 + second_q, 60 * 60);
   const int32_t second_angle = prv_progress_angle(second_q, 60);
-  const int32_t overlap = hour_angle < second_angle ? hour_angle : second_angle;
 
   const GColor base = s_settings.HoursColor;
-  const int32_t covered = hour_angle > second_angle ? hour_angle : second_angle;
-
-  prv_fill_scope(ctx, center, outer_r, overlap, covered, base);
+  prv_fill_scope(ctx, center, outer_r, hour_angle, minute_angle, second_angle, base);
 
   prv_draw_beam(ctx, center, hour_angle, 0, outer_r - 6, base, 3);
   prv_draw_beam(ctx, center, minute_angle, 0, outer_r - 2, s_settings.MinutesColor, 2);
