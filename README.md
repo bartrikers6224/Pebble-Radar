@@ -1,6 +1,6 @@
 # Radar
 
-A watchface for Pebble Round 2. Hour, minute, and second sectors fill a radar disc, with digital time drawn on top.
+A watchface for Pebble Round 2. Hour and minute sectors fill a radar disc, with digital time drawn on top.
 
 <img src="screenshots/screenshot_gabbro.png" width="260" alt="Radar on Pebble Round 2">
 
@@ -8,8 +8,8 @@ Sectors start at 12 o'clock and fill clockwise, like analog hands.
 
 - **Hours** — at 3 o'clock a quarter of the scope is filled; at 6 o'clock, half
 - **Minutes** — at 15 minutes a quarter of the scope is filled
-- **Seconds** — at 15 seconds a quarter of the scope is filled
-- **Overlap** — two sweeps darker, all three darkest, still with the same radial gradient
+- **Seconds** — a hand only, no filled sector
+- **Overlap** — where hour and minute sweeps overlap, the fill is darker, still with the same radial gradient
 - **Fill** — Hours color, darker at the center and brighter toward the rim
 
 Tap the gear next to Radar in the Pebble app to change colors, how often the seconds sweep updates, and whether the face sleeps when idle.
