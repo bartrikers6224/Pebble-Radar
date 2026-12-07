@@ -10,7 +10,6 @@
 #define HUB_RADIUS_PX 68
 #define SCOPE_PAD_MIN 4
 #define HUB_RADIUS_MIN 52
-#define RANGE_RINGS 3
 #define SWEEP_SLICES 8
 #define TIME_DATE_GAP 2
 
@@ -198,25 +197,6 @@ static void prv_draw_beam(GContext *ctx, GPoint center, int32_t angle,
                      prv_polar(center, angle, outer_r));
 }
 
-static void prv_draw_radar_grid(GContext *ctx, GPoint center, int hub_r, int outer_r,
-                                GColor ring_color) {
-  graphics_context_set_stroke_color(ctx, ring_color);
-  graphics_context_set_stroke_width(ctx, 1);
-
-  const int band = outer_r - hub_r;
-  for (int i = 1; i <= RANGE_RINGS; i++) {
-    graphics_draw_circle(ctx, center, hub_r + band * i / (RANGE_RINGS + 1));
-  }
-  graphics_draw_circle(ctx, center, outer_r);
-
-  const int32_t cardinal[4] = {0, TRIG_MAX_ANGLE / 4, TRIG_MAX_ANGLE / 2,
-                               3 * TRIG_MAX_ANGLE / 4};
-  for (int i = 0; i < 4; i++) {
-    graphics_draw_line(ctx, prv_polar(center, cardinal[i], hub_r),
-                       prv_polar(center, cardinal[i], outer_r));
-  }
-}
-
 static uint8_t prv_seconds_step(void) {
   if (prv_is_balanced()) {
     return prv_balanced_live() ? 1 : 10;
@@ -342,7 +322,6 @@ static void canvas_update_proc(Layer *layer, GContext *ctx) {
   const GColor bg = s_settings.BackgroundColor;
   const GColor overlap_color = prv_overlap_color(hours_color, seconds_color, bg);
   const GColor seconds_dim = prv_blend(bg, seconds_color, 1, 3);
-  const GColor grid_color = prv_mix_color(minutes_color, bg);
 
   if (hour_angle > overlap) {
     prv_fill_sector(ctx, scope, thickness, overlap, hour_angle, hours_color);
@@ -353,7 +332,6 @@ static void canvas_update_proc(Layer *layer, GContext *ctx) {
   }
   prv_fill_sector(ctx, scope, thickness, 0, overlap, overlap_color);
 
-  prv_draw_radar_grid(ctx, center, hub_r, outer_r, grid_color);
   prv_draw_beam(ctx, center, hour_angle, hub_r, outer_r - 6, hours_color, 3);
   prv_draw_beam(ctx, center, minute_angle, hub_r, outer_r - 2, minutes_color, 2);
   if (second_angle > 0) {
@@ -362,9 +340,6 @@ static void canvas_update_proc(Layer *layer, GContext *ctx) {
 
   graphics_context_set_fill_color(ctx, bg);
   graphics_fill_circle(ctx, center, hub_r - 1);
-  graphics_context_set_stroke_color(ctx, grid_color);
-  graphics_context_set_stroke_width(ctx, 1);
-  graphics_draw_circle(ctx, center, hub_r);
 
   static char time_buffer[8];
   static char date_buffer[16];

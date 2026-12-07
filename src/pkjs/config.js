@@ -5,7 +5,7 @@ module.exports = [
   },
   {
     type: 'text',
-    defaultValue: 'Digital time in the center, with hour and second sectors sweeping a radar scope. Minutes are the grid and the minute hand.'
+    defaultValue: 'Digital time in the center, with hour and second sectors sweeping a radar scope. Minutes are the minute hand.'
   },
   {
     type: 'section',
