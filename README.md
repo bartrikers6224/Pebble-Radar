@@ -9,7 +9,7 @@ Sectors start at 12 o'clock and fill clockwise, like analog hands.
 - **Hours** — at 3 o'clock a quarter of the scope is filled; at 6 o'clock, half
 - **Minutes** — at 15 minutes a quarter of the scope is filled
 - **Seconds** — a hand only, no filled sector
-- **Overlap** — where hour and minute sweeps overlap, the fill is darker, still with the same radial gradient
+- **Hands** — if the minute hand is before the hour hand, 12-to-minutes is a darker hours color and minutes-to-hours is the hours color. If the minute hand is after, 12-to-hours is the hours color and hours-to-minutes is lighter
 - **Fill** — Hours color, darker at the center and brighter toward the rim
 
 Tap the gear next to Radar in the Pebble app to change colors, how often the seconds sweep updates, and whether the face sleeps when idle.

@@ -5,7 +5,7 @@ module.exports = [
   },
   {
     type: 'text',
-    defaultValue: 'Hour and minute sectors fill the disc in one color, darker at the center and lighter toward the rim. Where they overlap, the fill is darker. Seconds are a hand only. Digital time sits on top. Hands keep their own colors.'
+    defaultValue: 'Hour and minute sectors fill the disc from 12 o\'clock. If the minute hand is before the hour hand, 12-to-minutes is darker and minutes-to-hours is the hours color. If the minute hand is after, 12-to-hours is the hours color and hours-to-minutes is lighter. Seconds are a hand only. Digital time sits on top.'
   },
   {
     type: 'section',
