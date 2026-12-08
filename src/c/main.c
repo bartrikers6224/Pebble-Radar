@@ -11,18 +11,6 @@
 #define SCOPE_PAD_MIN 4
 #define HUB_RADIUS_MIN 52
 #define TIME_DATE_GAP 2
-#define GRAD_STOPS 5
-
-static const uint8_t s_bayer8[8][8] = {
-  { 0, 32,  8, 40,  2, 34, 10, 42},
-  {48, 16, 56, 24, 50, 18, 58, 26},
-  {12, 44,  4, 36, 14, 46,  6, 38},
-  {60, 28, 52, 20, 62, 30, 54, 22},
-  { 3, 35, 11, 43,  1, 33,  9, 41},
-  {51, 19, 59, 27, 49, 17, 57, 25},
-  {15, 47,  7, 39, 13, 45,  5, 37},
-  {63, 31, 55, 23, 61, 29, 53, 21}
-};
 
 typedef struct ClaySettings {
   GColor BackgroundColor;
@@ -129,141 +117,34 @@ static GColor prv_shift(GColor c, int delta) {
   return prv_from_rgb2((int)c.r + delta, (int)c.g + delta, (int)c.b + delta);
 }
 
-static int prv_isqrt(int n) {
-  if (n <= 0) {
-    return 0;
-  }
-  int x = n;
-  int y = (x + 1) / 2;
-  while (y < x) {
-    x = y;
-    y = (x + n / x) / 2;
-  }
-  return x;
-}
-
-static int32_t prv_clock_angle(int dx, int dy) {
-  int32_t ang = atan2_lookup((int16_t)dy, (int16_t)dx) + TRIG_MAX_ANGLE / 4;
-  if (ang >= TRIG_MAX_ANGLE) {
-    ang -= TRIG_MAX_ANGLE;
-  }
-  if (ang < 0) {
-    ang += TRIG_MAX_ANGLE;
-  }
-  return ang;
-}
-
 static GPoint prv_polar(GPoint center, int32_t angle, int radius) {
   return GPoint(center.x + (sin_lookup(angle) * radius / TRIG_MAX_RATIO),
                 center.y + (-cos_lookup(angle) * radius / TRIG_MAX_RATIO));
 }
 
-static void prv_fill_scope_fallback(GContext *ctx, GPoint center, int outer_r,
-                                    int32_t hour_a, int32_t minute_a, GColor base) {
-  const GRect rect = GRect(center.x - outer_r, center.y - outer_r, outer_r * 2, outer_r * 2);
-  if (minute_a <= hour_a) {
-    if (minute_a > 0) {
-      graphics_context_set_fill_color(ctx, prv_shift(base, -1));
-      graphics_fill_radial(ctx, rect, GOvalScaleModeFitCircle, (uint16_t)outer_r, 0, minute_a);
-    }
-    if (hour_a > minute_a) {
-      graphics_context_set_fill_color(ctx, base);
-      graphics_fill_radial(ctx, rect, GOvalScaleModeFitCircle, (uint16_t)outer_r, minute_a, hour_a);
-    }
-  } else {
-    if (hour_a > 0) {
-      graphics_context_set_fill_color(ctx, base);
-      graphics_fill_radial(ctx, rect, GOvalScaleModeFitCircle, (uint16_t)outer_r, 0, hour_a);
-    }
-    graphics_context_set_fill_color(ctx, prv_shift(base, 1));
-    graphics_fill_radial(ctx, rect, GOvalScaleModeFitCircle, (uint16_t)outer_r, hour_a, minute_a);
+static void prv_fill_wedge(GContext *ctx, GRect rect, uint16_t thickness,
+                           int32_t start, int32_t end, GColor color) {
+  if (end <= start) {
+    return;
   }
-}
-
-static int prv_region_shade(int32_t ang, int32_t hour_a, int32_t minute_a) {
-  if (minute_a <= hour_a) {
-    if (ang >= hour_a) {
-      return -1;
-    }
-    return (ang < minute_a) ? 0 : 1;
-  }
-  if (ang >= minute_a) {
-    return -1;
-  }
-  return (ang < hour_a) ? 1 : 2;
+  graphics_context_set_fill_color(ctx, color);
+  graphics_fill_radial(ctx, rect, GOvalScaleModeFitCircle, thickness, start, end);
 }
 
 static void prv_fill_scope(GContext *ctx, GPoint center, int outer_r,
                            int32_t hour_a, int32_t minute_a, GColor base) {
-  const int32_t covered = hour_a > minute_a ? hour_a : minute_a;
-  if (covered <= 0 || outer_r <= 0) {
+  if (outer_r <= 0) {
     return;
   }
-
-  GBitmap *fb = graphics_capture_frame_buffer(ctx);
-  if (!fb) {
-    prv_fill_scope_fallback(ctx, center, outer_r, hour_a, minute_a, base);
-    return;
+  const GRect rect = GRect(center.x - outer_r, center.y - outer_r, outer_r * 2, outer_r * 2);
+  const uint16_t thickness = (uint16_t)outer_r;
+  if (minute_a <= hour_a) {
+    prv_fill_wedge(ctx, rect, thickness, 0, minute_a, prv_shift(base, -1));
+    prv_fill_wedge(ctx, rect, thickness, minute_a, hour_a, base);
+  } else {
+    prv_fill_wedge(ctx, rect, thickness, 0, hour_a, base);
+    prv_fill_wedge(ctx, rect, thickness, hour_a, minute_a, prv_shift(base, 1));
   }
-
-  const int outer2 = outer_r * outer_r;
-  uint8_t shades[GRAD_STOPS][3];
-  for (int i = 0; i < GRAD_STOPS; i++) {
-    shades[i][0] = prv_shift(base, i - 3).argb;
-    shades[i][1] = prv_shift(base, i - 2).argb;
-    shades[i][2] = prv_shift(base, i - 1).argb;
-  }
-  const GRect fb_bounds = gbitmap_get_bounds(fb);
-  const int y_min = fb_bounds.origin.y;
-  const int y_max = fb_bounds.origin.y + fb_bounds.size.h - 1;
-  int y0 = center.y - outer_r;
-  int y1 = center.y + outer_r;
-  if (y0 < y_min) {
-    y0 = y_min;
-  }
-  if (y1 > y_max) {
-    y1 = y_max;
-  }
-
-  for (int y = y0; y <= y1; y++) {
-    const GBitmapDataRowInfo row = gbitmap_get_data_row_info(fb, (uint16_t)y);
-    const int dy = y - center.y;
-    const int dy2 = dy * dy;
-    int x0 = row.min_x;
-    int x1 = row.max_x;
-    const int cx0 = center.x - outer_r;
-    const int cx1 = center.x + outer_r;
-    if (x0 < cx0) {
-      x0 = cx0;
-    }
-    if (x1 > cx1) {
-      x1 = cx1;
-    }
-    for (int x = x0; x <= x1; x++) {
-      const int dx = x - center.x;
-      const int dist2 = dx * dx + dy2;
-      if (dist2 > outer2) {
-        continue;
-      }
-      const int32_t ang = (dist2 <= 4) ? 0 : prv_clock_angle(dx, dy);
-      const int shade = prv_region_shade(ang, hour_a, minute_a);
-      if (shade < 0) {
-        continue;
-      }
-      const int dist = prv_isqrt(dist2);
-      const int scaled = dist * (GRAD_STOPS - 1);
-      int idx = scaled / outer_r;
-      const int frac = (scaled % outer_r) * 64 / outer_r;
-      if (idx >= GRAD_STOPS - 1) {
-        idx = GRAD_STOPS - 1;
-      } else if (frac > s_bayer8[y & 7][x & 7]) {
-        idx++;
-      }
-      row.data[x] = shades[idx][shade];
-    }
-  }
-
-  graphics_release_frame_buffer(ctx, fb);
 }
 
 static void prv_draw_beam(GContext *ctx, GPoint center, int32_t angle,
