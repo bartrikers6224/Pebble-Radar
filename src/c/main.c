@@ -171,7 +171,7 @@ static void prv_default_settings(void) {
   s_settings.BackgroundColor = GColorBlack;
   s_settings.TimeColor = GColorWhite;
   s_settings.HoursColor = GColorPictonBlue;
-  s_settings.MinutesColor = GColorVividCerulean;
+  s_settings.MinutesColor = GColorPictonBlue;
   s_settings.SecondsColor = GColorBlueMoon;
   s_settings.BatterySave = false;
   s_settings.SecondsInterval = 10;
@@ -188,6 +188,7 @@ static void prv_load_settings(void) {
   if (n >= 0 && n < (int)sizeof(s_settings)) {
     s_settings.ShowDigitalTime = true;
   }
+  s_settings.MinutesColor = s_settings.HoursColor;
   s_settings.SecondsInterval = prv_sanitize_interval(s_settings.SecondsInterval);
 }
 
@@ -280,7 +281,7 @@ static void canvas_update_proc(Layer *layer, GContext *ctx) {
   prv_fill_scope(ctx, center, outer_r, hour_angle, minute_angle, base);
 
   prv_draw_beam(ctx, center, hour_angle, 0, outer_r - 6, base, 3);
-  prv_draw_beam(ctx, center, minute_angle, 0, outer_r - 2, s_settings.MinutesColor, 2);
+  prv_draw_beam(ctx, center, minute_angle, 0, outer_r - 2, base, 2);
   prv_draw_beam(ctx, center, second_angle, 0, outer_r, s_settings.SecondsColor, 2);
 
   if (!s_settings.ShowDigitalTime) {
@@ -580,11 +581,7 @@ static void prv_inbox_received(DictionaryIterator *iter, void *context) {
   Tuple *hours = dict_find(iter, MESSAGE_KEY_HoursColor);
   if (hours) {
     s_settings.HoursColor = prv_tuple_color(hours);
-    changed = true;
-  }
-  Tuple *minutes = dict_find(iter, MESSAGE_KEY_MinutesColor);
-  if (minutes) {
-    s_settings.MinutesColor = prv_tuple_color(minutes);
+    s_settings.MinutesColor = s_settings.HoursColor;
     changed = true;
   }
   Tuple *seconds = dict_find(iter, MESSAGE_KEY_SecondsColor);

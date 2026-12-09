@@ -5,7 +5,7 @@ module.exports = [
   },
   {
     type: 'text',
-    defaultValue: 'Hour and minute sectors fill the disc from 12 o\'clock in solid shades of the fill color. If the minute hand is before the hour hand, 12-to-minutes is darker and minutes-to-hours is the fill color. If the minute hand is after, 12-to-hours is the fill color and hours-to-minutes is lighter. Seconds are a hand only. Digital time sits on top when enabled.'
+    defaultValue: 'Hour and minute sectors fill the disc from 12 o\'clock in solid shades of the primary color. If the minute hand is before the hour hand, 12-to-minutes is darker and minutes-to-hours is the primary color. If the minute hand is after, 12-to-hours is the primary color and hours-to-minutes is lighter. The hour and minute hands use the same primary color. Seconds are a hand only. Digital time sits on top when enabled.'
   },
   {
     type: 'section',
@@ -25,14 +25,7 @@ module.exports = [
         type: 'color',
         messageKey: 'HoursColor',
         defaultValue: '0x55AAFF',
-        label: 'Fill and hour hand',
-        sunlight: true
-      },
-      {
-        type: 'color',
-        messageKey: 'MinutesColor',
-        defaultValue: '0x00AAFF',
-        label: 'Minute hand',
+        label: 'Primary color',
         sunlight: true
       },
       {
