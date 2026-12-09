@@ -30,7 +30,8 @@
       "MinutesColor",
       "SecondsColor",
       "SecondsInterval",
-      "BatterySave"
+      "BatterySave",
+      "ShowDigitalTime"
     ],
     "resources": {
       "media": []

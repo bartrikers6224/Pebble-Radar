@@ -1,6 +1,6 @@
 # Radar
 
-A watchface for Pebble Round 2. Hour and minute sectors fill a radar disc, with digital time drawn on top.
+A watchface for Pebble Round 2. Hour and minute sectors fill a radar disc. Digital time is drawn on top unless you turn it off.
 
 <img src="screenshots/screenshot_gabbro.png" width="260" alt="Radar on Pebble Round 2">
 
@@ -9,10 +9,10 @@ Sectors start at 12 o'clock and fill clockwise, like analog hands.
 - **Hours** — at 3 o'clock a quarter of the scope is filled; at 6 o'clock, half
 - **Minutes** — at 15 minutes a quarter of the scope is filled
 - **Seconds** — a hand only, no filled sector
-- **Hands** — if the minute hand is before the hour hand, 12-to-minutes is a darker hours color and minutes-to-hours is the hours color. If the minute hand is after, 12-to-hours is the hours color and hours-to-minutes is lighter
-- **Fill** — solid shades of the hours color
+- **Hands** — if the minute hand is before the hour hand, 12-to-minutes is a darker fill color and minutes-to-hours is the fill color. If the minute hand is after, 12-to-hours is the fill color and hours-to-minutes is lighter
+- **Fill** — solid shades of the fill color
 
-Tap the gear next to Radar in the Pebble app to change colors, how often the seconds sweep updates, and whether the face sleeps when idle.
+Tap the gear next to Radar in the Pebble app to change colors, hide digital time, how often the seconds sweep updates, and whether the face sleeps when idle.
 
 ## Install
 
@@ -24,6 +24,10 @@ Download [radar.pbw](radar.pbw), send it to your phone, and open it with the Peb
 Then start Radar from **Apps → Watchfaces**.
 
 ## Settings
+
+**Show digital time** — on by default. Off hides the digital clock and date so only the radar disc and hands remain.
+
+<img src="screenshots/time_4-30_no_digital.png" width="260" alt="Radar with digital time hidden">
 
 **Update every** — 1 second, 10 seconds, 30 seconds, or Balanced. Balanced uses a 1-second sweep when the backlight is on, and for a few seconds after you flick your wrist to look, then updates every 10 seconds to save battery.
 

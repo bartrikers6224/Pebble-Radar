@@ -20,6 +20,7 @@ typedef struct ClaySettings {
   GColor SecondsColor;
   bool BatterySave;
   uint8_t SecondsInterval;
+  bool ShowDigitalTime;
 } ClaySettings;
 
 static ClaySettings s_settings;
@@ -174,6 +175,7 @@ static void prv_default_settings(void) {
   s_settings.SecondsColor = GColorBlueMoon;
   s_settings.BatterySave = false;
   s_settings.SecondsInterval = 10;
+  s_settings.ShowDigitalTime = true;
 }
 
 static void prv_save_settings(void) {
@@ -182,7 +184,10 @@ static void prv_save_settings(void) {
 
 static void prv_load_settings(void) {
   prv_default_settings();
-  persist_read_data(SETTINGS_KEY, &s_settings, sizeof(s_settings));
+  const int n = persist_read_data(SETTINGS_KEY, &s_settings, sizeof(s_settings));
+  if (n >= 0 && n < (int)sizeof(s_settings)) {
+    s_settings.ShowDigitalTime = true;
+  }
   s_settings.SecondsInterval = prv_sanitize_interval(s_settings.SecondsInterval);
 }
 
@@ -277,6 +282,10 @@ static void canvas_update_proc(Layer *layer, GContext *ctx) {
   prv_draw_beam(ctx, center, hour_angle, 0, outer_r - 6, base, 3);
   prv_draw_beam(ctx, center, minute_angle, 0, outer_r - 2, s_settings.MinutesColor, 2);
   prv_draw_beam(ctx, center, second_angle, 0, outer_r, s_settings.SecondsColor, 2);
+
+  if (!s_settings.ShowDigitalTime) {
+    return;
+  }
 
   static char time_buffer[8];
   static char date_buffer[16];
@@ -591,6 +600,11 @@ static void prv_inbox_received(DictionaryIterator *iter, void *context) {
   Tuple *battery_save = dict_find(iter, MESSAGE_KEY_BatterySave);
   if (battery_save) {
     s_settings.BatterySave = prv_tuple_int(battery_save) != 0;
+    changed = true;
+  }
+  Tuple *show_digital = dict_find(iter, MESSAGE_KEY_ShowDigitalTime);
+  if (show_digital) {
+    s_settings.ShowDigitalTime = prv_tuple_int(show_digital) != 0;
     changed = true;
   }
 
