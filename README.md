@@ -8,7 +8,7 @@ Sectors start at 12 o'clock and fill clockwise, like analog hands.
 
 - **Hours** — at 3 o'clock a quarter of the scope is filled; at 6 o'clock, half
 - **Minutes** — at 15 minutes a quarter of the scope is filled
-- **Seconds** — a hand only, no filled sector
+- **Seconds** — a hand only, in a lighter shade of the primary color
 - **Hands** — if the minute hand is before the hour hand, 12-to-minutes is a darker primary color and minutes-to-hours is the primary color. If the minute hand is after, 12-to-hours is the primary color and hours-to-minutes is lighter. Hour and minute hands share the primary color
 - **Fill** — solid shades of the primary color
 
