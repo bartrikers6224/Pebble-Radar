@@ -139,12 +139,12 @@ static void prv_fill_scope(GContext *ctx, GPoint center, int outer_r,
   }
   const GRect rect = GRect(center.x - outer_r, center.y - outer_r, outer_r * 2, outer_r * 2);
   const uint16_t thickness = (uint16_t)outer_r;
-  if (minute_a <= hour_a) {
-    prv_fill_wedge(ctx, rect, thickness, 0, minute_a, prv_shift(base, -1));
+  const GColor tint = minute_a <= hour_a ? prv_shift(base, -1) : prv_shift(base, 1);
+  prv_fill_wedge(ctx, rect, thickness, 0, minute_a, tint);
+  if (minute_a < hour_a) {
     prv_fill_wedge(ctx, rect, thickness, minute_a, hour_a, base);
-  } else {
-    prv_fill_wedge(ctx, rect, thickness, 0, hour_a, base);
-    prv_fill_wedge(ctx, rect, thickness, hour_a, minute_a, prv_shift(base, 1));
+  } else if (hour_a < minute_a) {
+    prv_fill_wedge(ctx, rect, thickness, hour_a, minute_a, base);
   }
 }
 
