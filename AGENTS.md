@@ -33,7 +33,7 @@ Clay settings: `pebble emu-app-config --emulator gabbro`
 src/c/main.c          Watchface drawing, AppTimer seconds, idle sleep, Clay persistence
 src/pkjs/index.js     Clay bootstrap
 src/pkjs/config.js    Color pickers, digital time toggle, seconds interval (including Balanced), sleep-when-idle toggle
-screenshots/hero.png          720x320 store banner
+screenshots/promo.png         720x320 store banner
 screenshots/gabbro_*.png  260x260 appstore shots: Midnight, Dusk, Paper
 screenshots/time_*.png    Scale-6 shots at different times of day
 ```
