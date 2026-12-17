@@ -15,14 +15,14 @@ Radar is a Pebble Round 2 (gabbro) watchface: analog hour and minute sectors fil
 ```
 pebble build
 pebble install --emulator gabbro
-pebble screenshot --scale 6 --no-open screenshot_gabbro.png
+pebble screenshot --no-open screenshot_gabbro.png
 ```
 
 Headless environments need `--vnc` on every emulator command:
 
 ```
 pebble install --emulator gabbro --vnc
-pebble screenshot --vnc --emulator gabbro --scale 6 --no-open screenshot_gabbro.png
+pebble screenshot --vnc --emulator gabbro --no-open screenshot_gabbro.png
 ```
 
 Clay settings: `pebble emu-app-config --emulator gabbro`
@@ -34,6 +34,6 @@ src/c/main.c          Watchface drawing, AppTimer seconds, idle sleep, Clay pers
 src/pkjs/index.js     Clay bootstrap
 src/pkjs/config.js    Color pickers, digital time toggle, seconds interval (including Balanced), sleep-when-idle toggle
 screenshots/promo.png         720x320 store banner
-screenshots/gabbro_*.png  260x260 appstore shots: Midnight, Dusk, Paper
-screenshots/time_*.png    Scale-6 shots at different times of day
+screenshots/gabbro_*.png      260x260 appstore shots: Midnight, Dusk, Paper
+screenshots/time_*.png        260x260 shots at different times of day
 ```
