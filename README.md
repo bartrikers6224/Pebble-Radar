@@ -2,7 +2,7 @@
 
 A watchface for Pebble Round 2. Hour and minute sectors fill a radar disc. Digital time is drawn on top unless you turn it off.
 
-<img src="screenshots/banner.png" width="720" alt="Radar">
+<img src="screenshots/store-banner.png" width="720" alt="Radar">
 
 <img src="screenshots/screenshot_gabbro.png" width="260" alt="Radar on Pebble Round 2">
 
