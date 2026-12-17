@@ -34,6 +34,7 @@ static bool s_battery_subscribed;
 static bool s_backlight_subscribed;
 static bool s_backlight_on;
 static time_t s_flick_until;
+static int s_shown_second = -1;
 static uint8_t s_still_minutes;
 static AccelData s_last_accel;
 static bool s_have_accel;
@@ -167,6 +168,27 @@ static uint8_t prv_seconds_step(void) {
   return 10;
 }
 
+static int prv_quantized_second(int sec) {
+  if (sec < 0) {
+    sec = 0;
+  } else if (sec > 59) {
+    sec = 59;
+  }
+
+  const int step = prv_seconds_step();
+  if (step <= 1) {
+    s_shown_second = sec;
+    return sec;
+  }
+
+  const int floor_q = (sec / step) * step;
+  if (s_shown_second > floor_q && s_shown_second <= sec) {
+    return s_shown_second;
+  }
+  s_shown_second = floor_q;
+  return floor_q;
+}
+
 static void prv_default_settings(void) {
   s_settings.BackgroundColor = GColorBlack;
   s_settings.TimeColor = GColorWhite;
@@ -270,8 +292,7 @@ static void canvas_update_proc(Layer *layer, GContext *ctx) {
   struct tm *tick_time = localtime(&now);
 
   const int minute = tick_time->tm_min;
-  const int step = prv_seconds_step();
-  const int second_q = (tick_time->tm_sec / step) * step;
+  const int second_q = prv_quantized_second(tick_time->tm_sec);
   const int hour_in_12 = tick_time->tm_hour % 12;
 
   const int32_t hour_angle = prv_progress_angle(hour_in_12 * 60 + minute, 12 * 60);
@@ -361,6 +382,7 @@ static void prv_enter_sleep(void) {
     return;
   }
   s_sleeping = true;
+  s_shown_second = -1;
   prv_cancel_seconds_timer();
   prv_set_ticking(false);
   if (s_window) {

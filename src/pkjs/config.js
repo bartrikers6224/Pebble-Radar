@@ -64,7 +64,7 @@ module.exports = [
       },
       {
         type: 'text',
-        defaultValue: 'Finer updates use more battery while the watch is awake. Balanced uses a 1-second sweep while the backlight is on, and for ten seconds after a wrist flick, then drops to every ten seconds. Sleep when idle also helps if you want a 1-second sweep while worn.'
+        defaultValue: 'Finer updates use more battery while the watch is awake. Balanced uses a 1-second sweep while the backlight is on, and for ten seconds after a wrist flick, then drops to every ten seconds. When it drops, the seconds hand stays put until the next 10-second mark instead of jumping back. Sleep when idle also helps if you want a 1-second sweep while worn.'
       }
     ]
   },
