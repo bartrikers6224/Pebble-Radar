@@ -49,4 +49,4 @@ Then start Radar from **Apps → Watchfaces**.
 
 | 6:45 | 4:30 | 9:00 | 11:45 |
 | --- | --- | --- | --- |
-| ![6:45](screenshots/time_6-00-45.png) | ![4:30](screenshots/time_4-30.png) | ![9:00](screenshots/time_9-00.png) | ![11:45](screenshots/time_1145.png) |
+| ![6:45](screenshots/time_6-00-45.png) | ![4:30](screenshots/time_4-30.png) | ![9:00](screenshots/time_9-00.png) | ![11:45](screenshots/time_11h45.png) |
